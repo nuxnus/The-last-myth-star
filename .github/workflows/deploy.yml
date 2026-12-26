@@ -3,7 +3,7 @@ name: Deploy Quartz site to GitHub Pages
 on:
   push:
     branches:
-      - website # Ganti ke main jika branch default kamu bernama main
+    - website # Ganti ke main jika branch default kamu bernama main
 
 permissions:
   contents: read
