@@ -18,6 +18,7 @@ Pemain berperan sebagai pemanah (*archer*) yang berdiri statis di atas tembok ko
 * [[Skills-and-Ultimate|Skill Aktif & Ultimate]] — Daftar 3 skill aktif dan 1 ultimate beserta peran taktisnya.
 * [[Enemies-and-Boss|Enemy Reguler, Elite, & Boss]] — Statistik musuh, *armor*, *speed*, dan perilaku khusus.
 * [[Wave-Scaling|Wave Scaling & Spawner (1-15)]] — Rumus skala kesulitan serta komposisi musuh tiap *wave*.
+* [[Upgrade-Cards|Upgrade Cards]] — Daftar kartu upgrade stat, skill, dan pertahanan tembok.
 
 ## Core Game Flow
 ```mermaid
