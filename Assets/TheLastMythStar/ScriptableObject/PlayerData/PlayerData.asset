@@ -19,4 +19,4 @@ MonoBehaviour:
   baseArrowsPerShot: 1
   baseWallMaxHP: 500
   baseWallArmor: 0
-  arrowPrefab: {fileID: 0}
+  arrowPrefab: {fileID: 100000, guid: 8d4030004a5c6d7e8f90112233445500, type: 3}

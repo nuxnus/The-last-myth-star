@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb77864d6b8936d4d888d40821875588, type: 3}
+  m_Name: Wave_02
+  m_EditorClassIdentifier: Assembly-CSharp::WaveDataSO
+  waveNumber: 2
+  spawnInterval: 1.8
+  shuffleRegularSpawns: 1
+  entries:
+  - enemyData: {fileID: 11400000, guid: e0460e9a1f6371e4886fc6328531855c, type: 2}
+    enemyPrefabOverride: {fileID: 100000, guid: 8d4030004a5c6d7e8f90112233445501, type: 3}
+    count: 6
+    batchSize: 1
+    spawnFirst: 0
+  - enemyData: {fileID: 11400000, guid: e4653304bcb88f8429b94602b08fe549, type: 2}
+    enemyPrefabOverride: {fileID: 100000, guid: 8d4030004a5c6d7e8f90112233445502, type: 3}
+    count: 4
+    batchSize: 2
+    spawnFirst: 0

@@ -23,8 +23,12 @@ public class Enemy : MonoBehaviour
     // Lightweight status-effect hooks (ready for Slow & Root skills)
     private float moveSpeedMultiplier = 1f;
     private bool isRooted;
+    private float timedSlowPercent;
+    private float slowTimer;
+    private float rootTimer;
 
     private float attackTimer;
+    private int currentWaveNumber = 1;
     private bool isInitialized;
     private bool isDead;
 
@@ -33,10 +37,19 @@ public class Enemy : MonoBehaviour
     public event Action<Enemy> OnDied;
 
     public EnemyDataSO Data => enemyData;
+    public WallHealth TargetWall => targetWall;
+    public int WaveNumber => currentWaveNumber;
     public float MaxHP => maxHP;
     public float CurrentHP => currentHP;
     public float HealthNormalized => maxHP > 0f ? currentHP / maxHP : 0f;
     public bool IsDead => isDead;
+    public bool IsRooted => isRooted || rootTimer > 0f;
+    public bool IsSlowed => slowTimer > 0f && timedSlowPercent > 0f;
+    public float EffectiveMoveSpeed => moveSpeed * Mathf.Clamp(
+        moveSpeedMultiplier * (1f - (slowTimer > 0f ? timedSlowPercent : 0f)),
+        0f,
+        2f
+    );
 
     /// <summary>
     /// Jarak vertikal musuh ke posisi tembok (semakin kecil = semakin dekat / mengancam tembok).
@@ -89,6 +102,7 @@ public class Enemy : MonoBehaviour
         targetWall = wall != null ? wall : FindFirstObjectByType<WallHealth>();
 
         int clampedWave = Mathf.Max(1, waveNumber);
+        currentWaveNumber = clampedWave;
         float hpScale = 1f + (clampedWave - 1) * 0.10f;
         float atkScale = 1f + (clampedWave - 1) * 0.06f;
 
@@ -102,6 +116,9 @@ public class Enemy : MonoBehaviour
 
         moveSpeedMultiplier = 1f;
         isRooted = false;
+        timedSlowPercent = 0f;
+        slowTimer = 0f;
+        rootTimer = 0f;
         attackTimer = 0f;
         isDead = false;
         isInitialized = true;
@@ -114,7 +131,9 @@ public class Enemy : MonoBehaviour
         if (!isInitialized || isDead) return;
         if (targetWall == null || targetWall.IsDestroyed) return;
 
-        if (isRooted) return;
+        UpdateStatusEffects();
+
+        if (IsRooted) return;
 
         if (DistanceToWall > attackRange)
         {
@@ -126,10 +145,27 @@ public class Enemy : MonoBehaviour
         }
     }
 
+    private void UpdateStatusEffects()
+    {
+        if (slowTimer > 0f)
+        {
+            slowTimer -= Time.deltaTime;
+            if (slowTimer <= 0f)
+            {
+                slowTimer = 0f;
+                timedSlowPercent = 0f;
+            }
+        }
+
+        if (rootTimer > 0f)
+        {
+            rootTimer = Mathf.Max(0f, rootTimer - Time.deltaTime);
+        }
+    }
+
     private void MoveTowardWall()
     {
-        float effectiveSpeed = moveSpeed * moveSpeedMultiplier;
-        transform.position += Vector3.down * (effectiveSpeed * Time.deltaTime);
+        transform.position += Vector3.down * (EffectiveMoveSpeed * Time.deltaTime);
     }
 
     private void HandleWallAttack()
@@ -173,6 +209,42 @@ public class Enemy : MonoBehaviour
         isRooted = rooted;
     }
 
+    /// <summary>
+    /// Menerapkan efek Slow sementara (slowPercent 0..0.95, misal 0.20 = lambat 20%).
+    /// </summary>
+    public void ApplySlow(float slowPercent, float duration)
+    {
+        if (isDead || slowPercent <= 0f || duration <= 0f) return;
+
+        float clampedSlow = Mathf.Clamp(slowPercent, 0f, 0.95f);
+        timedSlowPercent = Mathf.Max(timedSlowPercent, clampedSlow);
+        slowTimer = Mathf.Max(slowTimer, duration);
+    }
+
+    /// <summary>
+    /// Menerapkan efek Root/Ikat sementara (musuh tidak dapat bergerak maupun menyerang tembok).
+    /// </summary>
+    public void ApplyRoot(float duration)
+    {
+        if (isDead || duration <= 0f) return;
+
+        rootTimer = Mathf.Max(rootTimer, duration);
+    }
+
+    /// <summary>
+    /// Memperbarui stat tempur secara dinamis saat runtime (misal Boss Fase 2 Enrage).
+    /// Attack damage tetap dikalikan skala wave saat ini.
+    /// </summary>
+    public void OverrideCombatStats(float newMoveSpeed, float newBaseAttackDamage, float newAttackRange)
+    {
+        if (isDead) return;
+
+        float atkScale = 1f + (Mathf.Max(1, currentWaveNumber) - 1) * 0.06f;
+        moveSpeed = Mathf.Max(0.1f, newMoveSpeed);
+        attackDamage = Mathf.Max(1f, newBaseAttackDamage) * atkScale;
+        attackRange = Mathf.Max(0.1f, newAttackRange);
+    }
+
     private void Die()
     {
         if (isDead) return;
@@ -192,7 +264,8 @@ public class Enemy : MonoBehaviour
         string nameLabel = enemyData != null ? enemyData.enemyName : "Unassigned";
         Debug.Log(
             $"[Enemy:{nameLabel}] HP: {currentHP:F1}/{maxHP:F1} | Armor: {armor * 100f:F0}% | " +
-            $"ATK: {attackDamage:F1} | DistToWall: {DistanceToWall:F2}/{attackRange:F2}",
+            $"ATK: {attackDamage:F1} | DistToWall: {DistanceToWall:F2}/{attackRange:F2} | " +
+            $"Rooted: {IsRooted} ({rootTimer:F1}s) | Slow: {(IsSlowed ? timedSlowPercent * 100f : 0f):F0}% ({slowTimer:F1}s)",
             this
         );
     }

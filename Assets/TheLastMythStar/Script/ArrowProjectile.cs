@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class ArrowProjectile : MonoBehaviour
@@ -12,6 +13,7 @@ public class ArrowProjectile : MonoBehaviour
     private float damage;
     private bool isCrit;
     private float armorPenetration;
+    private Action<Enemy, Vector3> onHitCallback;
     private float lifetimeTimer;
     private bool hasHit;
     private bool isInitialized;
@@ -21,7 +23,8 @@ public class ArrowProjectile : MonoBehaviour
         Vector2 initialDirection,
         float arrowDamage,
         bool isCriticalHit,
-        float armorPen = 0f)
+        float armorPen = 0f,
+        Action<Enemy, Vector3> onHit = null)
     {
         target = targetEnemy;
         moveDirection = initialDirection.sqrMagnitude > 0.0001f
@@ -31,6 +34,7 @@ public class ArrowProjectile : MonoBehaviour
         damage = arrowDamage;
         isCrit = isCriticalHit;
         armorPenetration = Mathf.Clamp01(armorPen);
+        onHitCallback = onHit;
         lifetimeTimer = maxLifetime;
         hasHit = false;
         isInitialized = true;
@@ -84,7 +88,9 @@ public class ArrowProjectile : MonoBehaviour
         if (hasHit || enemy == null || enemy.IsDead) return;
 
         hasHit = true;
+        Vector3 hitPosition = enemy.transform.position;
         enemy.TakeDamage(damage, isCrit, armorPenetration);
+        onHitCallback?.Invoke(enemy, hitPosition);
         Destroy(gameObject);
     }
 

@@ -47,6 +47,20 @@ public class WaveManager : MonoBehaviour
     public int CurrentWaveNumber => currentWaveIndex >= 0 ? currentWaveIndex + 1 : 0;
     public int TotalWaves => waves != null ? waves.Count : 0;
     public int AliveEnemyCount => trackedEnemies.Count;
+    public bool AutoStartNextWave => autoStartNextWave;
+
+    /// <summary>
+    /// Mengatur apakah WaveManager otomatis lanjut ke wave berikutnya setelah selesai.
+    /// UpgradeManager mematikan opsi ini agar wave berikutnya baru mulai setelah pemain memilih kartu.
+    /// </summary>
+    public void SetAutoStartNextWave(bool enabled)
+    {
+        autoStartNextWave = enabled;
+        if (!autoStartNextWave)
+        {
+            StopNextWaveCoroutine();
+        }
+    }
 
     private void Awake()
     {

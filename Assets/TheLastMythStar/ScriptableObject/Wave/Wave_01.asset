@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Wave_01
   m_EditorClassIdentifier: Assembly-CSharp::WaveDataSO
   waveNumber: 1
-  spawnInterval: 2
+  spawnInterval: 2.2
   shuffleRegularSpawns: 1
   entries:
   - enemyData: {fileID: 11400000, guid: e0460e9a1f6371e4886fc6328531855c, type: 2}
-    enemyPrefabOverride: {fileID: 0}
-    count: 5
+    enemyPrefabOverride: {fileID: 100000, guid: 8d4030004a5c6d7e8f90112233445501, type: 3}
+    count: 6
     batchSize: 1
-    spawnFirst: 1
+    spawnFirst: 0
