@@ -44,4 +44,38 @@ public class EnemyDataSO : ScriptableObject
     public float attackRange = 0.6f;
 
     public bool isRanged = false;
+
+    [Header("Audio SFX (Optional)")]
+    [Tooltip("Suara langkah / gerakan unik tipe musuh ini saat berjalan menuju tembok.")]
+    public AudioClip walkSfx;
+
+    [Min(0.1f)]
+    [Tooltip("Jeda (detik) antar suara langkah musuh saat berjalan (sesuai kecepatan tiap tipe).")]
+    public float walkSfxInterval = 0.55f;
+
+    [Tooltip("Suara serangan musuh saat menghantam tembok atau menembak.")]
+    public AudioClip attackSfx;
+
+    [Tooltip("Opsional: suara saat musuh mati.")]
+    public AudioClip deathSfx;
+
+    /// <summary>
+    /// Mengembalikan interval langkah yang aman (fallback otomatis berdasarkan tipe musuh bila bernilai 0).
+    /// </summary>
+    public float EffectiveWalkSfxInterval
+    {
+        get
+        {
+            if (walkSfxInterval > 0.05f) return walkSfxInterval;
+
+            switch (enemyType)
+            {
+                case EnemyType.Swarm: return 0.30f;
+                case EnemyType.Shielded: return 0.72f;
+                case EnemyType.Elite: return 0.75f;
+                case EnemyType.Boss: return 0.90f;
+                default: return 0.52f;
+            }
+        }
+    }
 }

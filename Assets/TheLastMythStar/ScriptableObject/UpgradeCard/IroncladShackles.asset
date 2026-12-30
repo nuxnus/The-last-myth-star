@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: IroncladShackles
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeCardDataSO
   cardName: Ironclad Shackles
-  description: 'Binding Chains: Durasi Root/Ikat bertambah +1.0 detik dan +20 DMG awal.'
+  description: 'Binding Chains: Durasi Root/Ikat bertambah +1.5 detik dan +30 DMG awal.'
   category: 1
   rarity: 1
   icon: {fileID: 0}
@@ -26,11 +26,11 @@ MonoBehaviour:
   bonusCritMultiplier: 0
   bonusArrowsPerShot: 0
   skillModifier:
-    flatDamageBonus: 20
+    flatDamageBonus: 30
     flatSplashDamageBonus: 0
     radiusPercentBonus: 0
     flatRadiusBonus: 0
-    flatDurationBonus: 1
+    flatDurationBonus: 1.5
     flatCooldownReduction: 0
     slowPercentBonus: 0
     armorPenetrationBonus: 0

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: FieldRepair
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeCardDataSO
   cardName: Field Repair
-  description: Heal 40% HP Tembok (tanpa menaikkan Max HP).
+  description: Heal 50% HP Tembok
   category: 2
   rarity: 0
   icon: {fileID: 0}
@@ -35,4 +35,4 @@ MonoBehaviour:
     slowPercentBonus: 0
     armorPenetrationBonus: 0
   wallMaxHPPercentBonus: 0
-  wallHealPercent: 0.4
+  wallHealPercent: 0.5

@@ -18,7 +18,7 @@ MonoBehaviour:
   rarity: 2
   icon: {fileID: 0}
   requiredActiveSkill: 3
-  maxStacks: 0
+  maxStacks: 1
   customWeightMultiplier: 1
   bonusAttackDamage: 0
   bonusAttackSpeedPercent: 0

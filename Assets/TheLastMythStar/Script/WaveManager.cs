@@ -14,6 +14,10 @@ public enum WaveState
 
 public class WaveManager : MonoBehaviour
 {
+    private const float DefaultMinEnemyMultiplier = 0.7f;
+    private const float DefaultMaxEnemyMultiplier = 1.6f;
+    private const float DefaultMultiplierStep = 0.15f;
+
     [Header("References")]
     [SerializeField] private WaveSpawner waveSpawner;
     [SerializeField] private WallHealth wallHealth;
@@ -31,14 +35,32 @@ public class WaveManager : MonoBehaviour
     [Min(0f)]
     [SerializeField] private float interWaveDelay = 2f;
 
+    [Header("Dynamic Enemy Count (No-Hit vs Took Damage)")]
+    [Min(0.1f)]
+    [Tooltip("Batas minimum multiplier jumlah musuh common (default 0.7).")]
+    [SerializeField] private float minMultiplier = DefaultMinEnemyMultiplier;
+
+    [Min(0.1f)]
+    [Tooltip("Batas maksimum multiplier jumlah musuh common (default 1.6).")]
+    [SerializeField] private float maxMultiplier = DefaultMaxEnemyMultiplier;
+
+    [Min(0.01f)]
+    [Tooltip("Perubahan multiplier setiap selesai wave (+0.15 jika no-hit, -0.15 jika tembok terkena damage).")]
+    [SerializeField] private float multiplierStep = DefaultMultiplierStep;
+
     private readonly HashSet<Enemy> trackedEnemies = new HashSet<Enemy>();
     private Coroutine nextWaveCoroutine;
     private int currentWaveIndex = -1;
+    private int currentWaveTotalEnemies;
+    private int currentWaveKilledEnemies;
+    private bool tookDamageThisWave;
+    private float commonEnemyCountMultiplier = 1f;
     private WaveState currentState = WaveState.Idle;
 
     public event Action<int, int> OnWaveStarted;          // (currentWaveNumber, totalWaves)
     public event Action<int, int> OnWaveCompleted;        // (completedWaveNumber, totalWaves)
     public event Action<int> OnAliveEnemyCountChanged;    // (aliveCount)
+    public event Action<float, float> OnWaveProgressChanged; // (currentWaveClearProgress, overallWaveProgress)
     public event Action<WaveState> OnWaveStateChanged;
     public event Action OnAllWavesCleared;                // Victory (Wave 15 selesai)
     public event Action OnGameOver;                       // Wall hancur
@@ -47,7 +69,57 @@ public class WaveManager : MonoBehaviour
     public int CurrentWaveNumber => currentWaveIndex >= 0 ? currentWaveIndex + 1 : 0;
     public int TotalWaves => waves != null ? waves.Count : 0;
     public int AliveEnemyCount => trackedEnemies.Count;
+    public int CurrentWaveTotalEnemies => currentWaveTotalEnemies;
+    public int CurrentWaveKilledEnemies => currentWaveKilledEnemies;
+    public bool TookDamageThisWave => tookDamageThisWave;
+    public float CommonEnemyCountMultiplier => commonEnemyCountMultiplier;
     public bool AutoStartNextWave => autoStartNextWave;
+
+    private float EffectiveMinMultiplier => minMultiplier > 0f ? minMultiplier : DefaultMinEnemyMultiplier;
+    private float EffectiveMaxMultiplier => maxMultiplier >= EffectiveMinMultiplier ? maxMultiplier : DefaultMaxEnemyMultiplier;
+    private float EffectiveMultiplierStep => multiplierStep > 0f ? multiplierStep : DefaultMultiplierStep;
+
+    /// <summary>
+    /// Rasio musuh yang sudah dikalahkan pada wave saat ini (0..1).
+    /// </summary>
+    public float CurrentWaveClearProgress
+    {
+        get
+        {
+            if (currentState == WaveState.Victory || currentState == WaveState.WaitingForUpgrade)
+            {
+                return 1f;
+            }
+
+            if (currentState == WaveState.Idle || currentWaveTotalEnemies <= 0)
+            {
+                return 0f;
+            }
+
+            return Mathf.Clamp01((float)currentWaveKilledEnemies / currentWaveTotalEnemies);
+        }
+    }
+
+    /// <summary>
+    /// Progres keseluruhan stage (0..1): ((CurrentWaveNumber - 1) + CurrentWaveClearProgress) / TotalWaves.
+    /// </summary>
+    public float OverallWaveProgress
+    {
+        get
+        {
+            if (TotalWaves <= 0 || currentState == WaveState.Idle || CurrentWaveNumber <= 0)
+            {
+                return 0f;
+            }
+
+            if (currentState == WaveState.Victory)
+            {
+                return 1f;
+            }
+
+            return Mathf.Clamp01(((CurrentWaveNumber - 1) + CurrentWaveClearProgress) / TotalWaves);
+        }
+    }
 
     /// <summary>
     /// Mengatur apakah WaveManager otomatis lanjut ke wave berikutnya setelah selesai.
@@ -85,6 +157,7 @@ public class WaveManager : MonoBehaviour
 
         if (wallHealth != null)
         {
+            wallHealth.OnDamaged += HandleWallDamaged;
             wallHealth.OnWallDestroyed += HandleWallDestroyed;
         }
     }
@@ -99,6 +172,7 @@ public class WaveManager : MonoBehaviour
 
         if (wallHealth != null)
         {
+            wallHealth.OnDamaged -= HandleWallDamaged;
             wallHealth.OnWallDestroyed -= HandleWallDestroyed;
         }
     }
@@ -133,7 +207,12 @@ public class WaveManager : MonoBehaviour
         StopNextWaveCoroutine();
         ClearTrackedEnemies();
         currentWaveIndex = -1;
+        currentWaveTotalEnemies = 0;
+        currentWaveKilledEnemies = 0;
+        tookDamageThisWave = false;
+        commonEnemyCountMultiplier = 1f;
         SetState(WaveState.Idle);
+        NotifyWaveProgressChanged();
         StartNextWave();
     }
 
@@ -157,12 +236,20 @@ public class WaveManager : MonoBehaviour
         currentWaveIndex = nextIndex;
         WaveDataSO currentWaveData = waves[currentWaveIndex];
         int waveNumber = currentWaveIndex + 1;
+        tookDamageThisWave = false;
+        currentWaveTotalEnemies = WaveSpawner.CalculateTotalEnemyCount(currentWaveData, commonEnemyCountMultiplier);
+        currentWaveKilledEnemies = 0;
 
         SetState(WaveState.InProgress);
         OnWaveStarted?.Invoke(waveNumber, waves.Count);
+        NotifyWaveProgressChanged();
 
-        Debug.Log($"[WaveManager] Wave {waveNumber}/{waves.Count} dimulai!", this);
-        waveSpawner.StartSpawning(currentWaveData, waveNumber);
+        Debug.Log(
+            $"[WaveManager] Wave {waveNumber}/{waves.Count} dimulai! " +
+            $"(Common Multiplier: {commonEnemyCountMultiplier:F2}x | Total Musuh: {currentWaveTotalEnemies})",
+            this
+        );
+        waveSpawner.StartSpawning(currentWaveData, waveNumber, commonEnemyCountMultiplier);
     }
 
     /// <summary>
@@ -171,7 +258,14 @@ public class WaveManager : MonoBehaviour
     public void RegisterExternalEnemy(Enemy enemy)
     {
         if (enemy == null || enemy.IsDead) return;
-        HandleEnemySpawned(enemy);
+
+        if (trackedEnemies.Add(enemy))
+        {
+            currentWaveTotalEnemies++;
+            enemy.OnDied += HandleEnemyDied;
+            OnAliveEnemyCountChanged?.Invoke(trackedEnemies.Count);
+            NotifyWaveProgressChanged();
+        }
     }
 
     private void HandleEnemySpawned(Enemy enemy)
@@ -180,20 +274,34 @@ public class WaveManager : MonoBehaviour
 
         if (trackedEnemies.Add(enemy))
         {
+            int observedTotal = currentWaveKilledEnemies + trackedEnemies.Count;
+            if (observedTotal > currentWaveTotalEnemies)
+            {
+                currentWaveTotalEnemies = observedTotal;
+            }
+
             enemy.OnDied += HandleEnemyDied;
             OnAliveEnemyCountChanged?.Invoke(trackedEnemies.Count);
+            NotifyWaveProgressChanged();
         }
     }
 
     private void HandleEnemyDied(Enemy enemy)
     {
+        bool removed = false;
         if (enemy != null)
         {
             enemy.OnDied -= HandleEnemyDied;
-            trackedEnemies.Remove(enemy);
+            removed = trackedEnemies.Remove(enemy);
+        }
+
+        if (removed)
+        {
+            currentWaveKilledEnemies++;
         }
 
         OnAliveEnemyCountChanged?.Invoke(trackedEnemies.Count);
+        NotifyWaveProgressChanged();
         CheckWaveCompletion();
     }
 
@@ -209,6 +317,7 @@ public class WaveManager : MonoBehaviour
         if (trackedEnemies.Count > 0) return;
 
         int completedWaveNumber = CurrentWaveNumber;
+        UpdateDynamicEnemyMultiplier(completedWaveNumber);
         OnWaveCompleted?.Invoke(completedWaveNumber, waves.Count);
 
         if (currentWaveIndex >= waves.Count - 1)
@@ -218,11 +327,38 @@ public class WaveManager : MonoBehaviour
         }
 
         SetState(WaveState.WaitingForUpgrade);
-        Debug.Log($"[WaveManager] Wave {completedWaveNumber}/{waves.Count} selesai!", this);
+        NotifyWaveProgressChanged();
 
         if (autoStartNextWave)
         {
             nextWaveCoroutine = StartCoroutine(AutoStartNextWaveRoutine());
+        }
+    }
+
+    private void UpdateDynamicEnemyMultiplier(int completedWaveNumber)
+    {
+        float previousMultiplier = commonEnemyCountMultiplier;
+        float delta = tookDamageThisWave ? -EffectiveMultiplierStep : EffectiveMultiplierStep;
+        commonEnemyCountMultiplier = Mathf.Clamp(
+            commonEnemyCountMultiplier + delta,
+            EffectiveMinMultiplier,
+            EffectiveMaxMultiplier
+        );
+
+        string performanceStatus = tookDamageThisWave ? "TOOK DAMAGE" : "NO-HIT";
+        Debug.Log(
+            $"[WaveManager] Wave {completedWaveNumber}/{waves.Count} selesai — Status: {performanceStatus} | " +
+            $"CommonEnemyCountMultiplier: {previousMultiplier:F2}x -> {commonEnemyCountMultiplier:F2}x " +
+            $"(Range: {EffectiveMinMultiplier:F2}x..{EffectiveMaxMultiplier:F2}x)",
+            this
+        );
+    }
+
+    private void HandleWallDamaged(float damageAmount)
+    {
+        if (currentState == WaveState.InProgress && damageAmount > 0f)
+        {
+            tookDamageThisWave = true;
         }
     }
 
@@ -241,8 +377,14 @@ public class WaveManager : MonoBehaviour
     {
         StopNextWaveCoroutine();
         SetState(WaveState.Victory);
+        NotifyWaveProgressChanged();
         OnAllWavesCleared?.Invoke();
         Debug.Log("[WaveManager] VICTORY! Semua wave berhasil diselesaikan.", this);
+    }
+
+    private void NotifyWaveProgressChanged()
+    {
+        OnWaveProgressChanged?.Invoke(CurrentWaveClearProgress, OverallWaveProgress);
     }
 
     private void HandleWallDestroyed()
@@ -297,7 +439,8 @@ public class WaveManager : MonoBehaviour
     {
         Debug.Log(
             $"[WaveManager] State: {currentState} | Wave: {CurrentWaveNumber}/{TotalWaves} | " +
-            $"Alive: {AliveEnemyCount} | Spawning: {(waveSpawner != null && waveSpawner.IsSpawning)}",
+            $"Alive: {AliveEnemyCount} | Spawning: {(waveSpawner != null && waveSpawner.IsSpawning)} | " +
+            $"TookDamageThisWave: {tookDamageThisWave} | CommonMultiplier: {commonEnemyCountMultiplier:F2}x",
             this
         );
     }

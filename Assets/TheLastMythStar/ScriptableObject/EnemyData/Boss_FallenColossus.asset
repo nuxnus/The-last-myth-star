@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyDataSO
   enemyName: 'Boss: Fallen Colossus'
   enemyType: 5
-  baseMaxHP: 6500
-  armor: 0.35
+  baseMaxHP: 6600
+  armor: 0.15
   moveSpeed: 0.45
   baseAttackDamage: 80
   attackInterval: 2.5
-  attackRange: 1
+  attackRange: 2.1
   isRanged: 0

@@ -16,7 +16,7 @@ MonoBehaviour:
   skillName: Reality Marble
   description: 'Selama 8 detik: Attack Speed +100%, +2 panah tambahan per tembakan (total 3), dan Cooldown Active Skill 1.5x lebih cepat.'
   slotType: 1
-  archetype: 3
+  archetype: 2
   icon: {fileID: 5445730422747427835, guid: 0abe42efa13f1df419e78c8bebb734c7, type: 3}
   baseCooldown: 45
   baseDuration: 8
@@ -31,6 +31,6 @@ MonoBehaviour:
   bonusAttackSpeedPercent: 1
   bonusArrowsPerShot: 2
   activeSkillCooldownRateMultiplier: 1.5
-  effectPrefab: {fileID: 0}
+  effectPrefab: {fileID: 100000, guid: c1a2b3d4e5f60718293a4b5c6d7e8f12, type: 3}
   projectilePrefabOverride: {fileID: 0}
   debugGizmoColor: {r: 0.85, g: 0.25, b: 1, a: 0.85}

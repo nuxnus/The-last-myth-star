@@ -15,9 +15,9 @@ MonoBehaviour:
   enemyName: 'Elite 1: Iron Vanguard'
   enemyType: 4
   baseMaxHP: 1100
-  armor: 0.4
+  armor: 0.15
   moveSpeed: 0.55
   baseAttackDamage: 55
   attackInterval: 2.2
-  attackRange: 0.8
+  attackRange: 1.95
   isRanged: 0

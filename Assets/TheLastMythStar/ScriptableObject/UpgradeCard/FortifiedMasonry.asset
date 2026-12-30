@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: FortifiedMasonry
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeCardDataSO
   cardName: Fortified Masonry
-  description: +15% Max HP Tembok dan langsung Heal 25% HP.
+  description: "+20% Max HP Tembok\nHeal 30% HP"
   category: 2
   rarity: 0
   icon: {fileID: 0}
@@ -34,5 +34,5 @@ MonoBehaviour:
     flatCooldownReduction: 0
     slowPercentBonus: 0
     armorPenetrationBonus: 0
-  wallMaxHPPercentBonus: 0.15
-  wallHealPercent: 0.25
+  wallMaxHPPercentBonus: 0.2
+  wallHealPercent: 0.3

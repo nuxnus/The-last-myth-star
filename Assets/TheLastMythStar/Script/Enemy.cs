@@ -28,13 +28,18 @@ public class Enemy : MonoBehaviour
     private float rootTimer;
 
     private float attackTimer;
+    private float walkSfxTimer;
     private int currentWaveNumber = 1;
     private bool isInitialized;
     private bool isDead;
+    private bool isMoving;
+    private SpriteRenderer visualSpriteRenderer;
 
     public event Action<Enemy, float, bool> OnDamaged;
     public event Action<float, float> OnHealthChanged;
     public event Action<Enemy> OnDied;
+    public event Action<Enemy, Action> OnAttackRequested;
+    public event Action<Enemy, Vector3> OnAttackImpact;
 
     public EnemyDataSO Data => enemyData;
     public WallHealth TargetWall => targetWall;
@@ -43,8 +48,20 @@ public class Enemy : MonoBehaviour
     public float CurrentHP => currentHP;
     public float HealthNormalized => maxHP > 0f ? currentHP / maxHP : 0f;
     public bool IsDead => isDead;
+    public bool IsMoving => isMoving;
     public bool IsRooted => isRooted || rootTimer > 0f;
     public bool IsSlowed => slowTimer > 0f && timedSlowPercent > 0f;
+    public float AttackInterval => attackInterval;
+    public SpriteRenderer VisualSpriteRenderer =>
+        visualSpriteRenderer != null ? visualSpriteRenderer : GetComponentInChildren<SpriteRenderer>();
+
+    public void SetVisualSpriteRenderer(SpriteRenderer renderer)
+    {
+        if (renderer != null)
+        {
+            visualSpriteRenderer = renderer;
+        }
+    }
     public float EffectiveMoveSpeed => moveSpeed * Mathf.Clamp(
         moveSpeedMultiplier * (1f - (slowTimer > 0f ? timedSlowPercent : 0f)),
         0f,
@@ -57,6 +74,19 @@ public class Enemy : MonoBehaviour
     public float DistanceToWall => targetWall != null
         ? Mathf.Max(0f, transform.position.y - targetWall.transform.position.y)
         : float.MaxValue;
+
+    private void Awake()
+    {
+        if (GetComponent<EnemyVisualAnimator>() == null)
+        {
+            gameObject.AddComponent<EnemyVisualAnimator>();
+        }
+
+        if (GetComponent<EnemyHitFeedback>() == null)
+        {
+            gameObject.AddComponent<EnemyHitFeedback>();
+        }
+    }
 
     private void OnEnable()
     {
@@ -120,7 +150,9 @@ public class Enemy : MonoBehaviour
         slowTimer = 0f;
         rootTimer = 0f;
         attackTimer = 0f;
+        walkSfxTimer = UnityEngine.Random.Range(0.08f, enemyData.EffectiveWalkSfxInterval * 0.65f);
         isDead = false;
+        isMoving = false;
         isInitialized = true;
 
         OnHealthChanged?.Invoke(currentHP, maxHP);
@@ -128,19 +160,34 @@ public class Enemy : MonoBehaviour
 
     private void Update()
     {
-        if (!isInitialized || isDead) return;
-        if (targetWall == null || targetWall.IsDestroyed) return;
+        if (!isInitialized || isDead)
+        {
+            isMoving = false;
+            return;
+        }
+
+        if (targetWall == null || targetWall.IsDestroyed)
+        {
+            isMoving = false;
+            return;
+        }
 
         UpdateStatusEffects();
 
-        if (IsRooted) return;
+        if (IsRooted)
+        {
+            isMoving = false;
+            return;
+        }
 
         if (DistanceToWall > attackRange)
         {
+            isMoving = true;
             MoveTowardWall();
         }
         else
         {
+            isMoving = false;
             HandleWallAttack();
         }
     }
@@ -166,6 +213,23 @@ public class Enemy : MonoBehaviour
     private void MoveTowardWall()
     {
         transform.position += Vector3.down * (EffectiveMoveSpeed * Time.deltaTime);
+        UpdateWalkSfx();
+    }
+
+    private void UpdateWalkSfx()
+    {
+        if (enemyData == null || enemyData.walkSfx == null) return;
+
+        float speedRatio = enemyData.moveSpeed > 0.01f
+            ? Mathf.Clamp(EffectiveMoveSpeed / enemyData.moveSpeed, 0.25f, 2f)
+            : 1f;
+
+        walkSfxTimer -= Time.deltaTime * speedRatio;
+        if (walkSfxTimer <= 0f)
+        {
+            AudioManager.Instance?.PlayEnemyWalk(enemyData);
+            walkSfxTimer = enemyData.EffectiveWalkSfxInterval;
+        }
     }
 
     private void HandleWallAttack()
@@ -173,20 +237,55 @@ public class Enemy : MonoBehaviour
         attackTimer -= Time.deltaTime;
         if (attackTimer <= 0f)
         {
-            targetWall.TakeDamage(attackDamage);
             attackTimer = attackInterval;
+            PerformAttack();
         }
     }
 
+    private void PerformAttack()
+    {
+        if (isDead || IsRooted || targetWall == null || targetWall.IsDestroyed) return;
+
+        if (OnAttackRequested != null)
+        {
+            OnAttackRequested.Invoke(this, ApplyWallAttackImpact);
+        }
+        else
+        {
+            ApplyWallAttackImpact();
+        }
+    }
+
+    private void ApplyWallAttackImpact()
+    {
+        if (isDead || IsRooted || targetWall == null || targetWall.IsDestroyed) return;
+
+        targetWall.TakeDamage(attackDamage);
+        AudioManager.Instance?.PlayEnemyAttack(enemyData);
+        Vector3 impactPoint = new Vector3(transform.position.x, targetWall.transform.position.y + 0.35f, 0f);
+        OnAttackImpact?.Invoke(this, impactPoint);
+    }
+
     /// <summary>
-    /// Menerima damage dengan perhitungan armor dan opsional armor penetration (0..1).
+    /// Menerima damage dengan perhitungan selisih langsung antara armor musuh (DEF) dan armor penetration (0..1).
+    /// Jika armorPenetration melebihi armor musuh, effectiveArmor menjadi negatif sehingga kelebihan penetrasi
+    /// langsung menjadi bonus damage/ATK: finalDamage = rawDamage * (1 - (armor - clampedPen)).
     /// </summary>
     public void TakeDamage(float rawDamage, bool isCrit = false, float armorPenetration = 0f)
     {
         if (isDead || rawDamage <= 0f) return;
 
-        float effectiveArmor = armor * (1f - Mathf.Clamp01(armorPenetration));
+        float clampedPen = Mathf.Clamp(armorPenetration, 0f, 1f);
+        float effectiveArmor = armor - clampedPen;
         float finalDamage = rawDamage * (1f - effectiveArmor);
+
+        // Debug sementara untuk verifikasi nilai Armor Penetration saat Play Mode (bisa dikomentari nanti)
+        Debug.Log(
+            $"[Enemy:{(enemyData != null ? enemyData.enemyName : name)}] TakeDamage | " +
+            $"Raw: {rawDamage:F1} | Armor: {armor * 100f:F0}% | ArmPen: {clampedPen * 100f:F0}% | " +
+            $"EffArmor: {effectiveArmor * 100f:F0}% | Final: {finalDamage:F1}{(isCrit ? " [CRIT]" : "")}",
+            this
+        );
 
         currentHP = Mathf.Max(0f, currentHP - finalDamage);
 
@@ -250,7 +349,9 @@ public class Enemy : MonoBehaviour
         if (isDead) return;
 
         isDead = true;
+        isMoving = false;
         activeEnemies.Remove(this);
+        AudioManager.Instance?.PlayEnemyDeath(enemyData);
         OnDied?.Invoke(this);
 
         Destroy(gameObject);

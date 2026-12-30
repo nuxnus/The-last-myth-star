@@ -21,6 +21,13 @@ public class UpgradeManager : MonoBehaviour
     [Tooltip("Jumlah kartu unik yang ditawarkan setiap selesai wave (GDD: 3).")]
     [SerializeField] private int cardsPerChoice = 3;
 
+    [Min(1)]
+    [Tooltip("Nomor wave yang dijamin menawarkan kartu Epic setelah wave selesai (4 = setelah Wave 4 sebelum Wave 5).")]
+    [SerializeField] private int guaranteedEpicWaveNumber = 4;
+
+    [Tooltip("Centang jika ingin menonaktifkan jaminan kartu Epic pada Wave tertentu.")]
+    [SerializeField] private bool disableGuaranteedEpicWave = false;
+
     [Tooltip("Otomatis matikan autoStartNextWave di WaveManager agar wave baru lanjut setelah pemain memilih kartu.")]
     [SerializeField] private bool takeControlOfWaveFlow = true;
 
@@ -28,9 +35,10 @@ public class UpgradeManager : MonoBehaviour
     [SerializeField] private bool pauseGameDuringSelection = true;
 
     [Header("Rarity Weights")]
-    [Min(0.1f)] [SerializeField] private float commonWeight = 60f;
+    [Min(0.1f)] [SerializeField] private float commonWeight = 55f;
     [Min(0.1f)] [SerializeField] private float rareWeight = 30f;
-    [Min(0.1f)] [SerializeField] private float epicWeight = 10f;
+    [Min(0.1f)] [SerializeField] private float epicWeight = 11f;
+    [Min(0.1f)] [SerializeField] private float legendaryWeight = 4f;
 
     [Header("Greybox Input (Optional)")]
     [Tooltip("Saat layar upgrade terbuka: tekan tombol 1, 2, atau 3 untuk memilih kartu tanpa UI.")]
@@ -43,6 +51,7 @@ public class UpgradeManager : MonoBehaviour
     private bool isSelectionOpen;
     private bool didPauseTimeScale;
     private float previousTimeScale = 1f;
+    private int choicePresentationId;
 
     public event Action<IReadOnlyList<UpgradeCardDataSO>> OnUpgradeChoicesPresented;
     public event Action<UpgradeCardDataSO> OnUpgradeSelected;
@@ -51,6 +60,16 @@ public class UpgradeManager : MonoBehaviour
     public IReadOnlyList<UpgradeCardDataSO> CurrentChoices => currentChoices;
     public IReadOnlyList<UpgradeCardDataSO> AcquiredHistory => acquiredHistory;
     public bool IsSelectionOpen => isSelectionOpen;
+    public int ChoicePresentationId => choicePresentationId;
+
+    private void OnValidate()
+    {
+        if (guaranteedEpicWaveNumber < 1) guaranteedEpicWaveNumber = 4;
+        if (commonWeight < 0.1f) commonWeight = 55f;
+        if (rareWeight < 0.1f) rareWeight = 30f;
+        if (epicWeight < 0.1f) epicWeight = 11f;
+        if (legendaryWeight < 0.1f) legendaryWeight = 4f;
+    }
 
     private void Awake()
     {
@@ -124,12 +143,47 @@ public class UpgradeManager : MonoBehaviour
 
     /// <summary>
     /// Menyaring kartu valid sesuai Active Skill aktif, mengacak 3 kartu unik, dan membuka fase pemilihan.
+    /// Saat menyelesaikan Wave 4 (guaranteedEpicWaveNumber), slot pilihan diprioritaskan berisi kartu Epic yang masih valid
+    /// dengan tetap menghormati aturan maxStacks = 1, dan otomatis fallback ke pool normal bila kartu Epic habis/kurang.
     /// </summary>
     public bool PresentUpgradeChoices()
     {
         if (isSelectionOpen) return false;
 
         List<UpgradeCardDataSO> eligibleCards = BuildEligiblePool();
+        int currentWave = waveManager != null ? waveManager.CurrentWaveNumber : -1;
+        int effectiveGuaranteedWave = guaranteedEpicWaveNumber > 0 ? guaranteedEpicWaveNumber : 4;
+        bool isGuaranteedEpicWave =
+            !disableGuaranteedEpicWave &&
+            waveManager != null &&
+            currentWave == effectiveGuaranteedWave;
+
+        int eligibleCommonCount = 0;
+        int eligibleRareCount = 0;
+        int eligibleEpicCount = 0;
+        int eligibleLegendaryCount = 0;
+        for (int i = 0; i < eligibleCards.Count; i++)
+        {
+            switch (eligibleCards[i].rarity)
+            {
+                case UpgradeRarity.Common: eligibleCommonCount++; break;
+                case UpgradeRarity.Rare: eligibleRareCount++; break;
+                case UpgradeRarity.Epic: eligibleEpicCount++; break;
+                case UpgradeRarity.Legendary: eligibleLegendaryCount++; break;
+            }
+        }
+
+        // Debug sementara untuk verifikasi pool Epic/Legendary & Wave 4 di Console Unity (bisa dikomentari nanti)
+        Debug.Log(
+            $"[UpgradeManager][DEBUG] PresentUpgradeChoices | CurrentWaveNumber: {currentWave} " +
+            $"(GuaranteedEpicWave: {effectiveGuaranteedWave}, Active: {isGuaranteedEpicWave}) | " +
+            $"AllCards: {(allUpgradeCards != null ? allUpgradeCards.Count : 0)} | " +
+            $"Eligible: {eligibleCards.Count} (Common: {eligibleCommonCount}, Rare: {eligibleRareCount}, " +
+            $"Epic: {eligibleEpicCount}, Legendary: {eligibleLegendaryCount}) | " +
+            $"Weights C/R/E/L: {commonWeight:F1}/{rareWeight:F1}/{epicWeight:F1}/{legendaryWeight:F1}",
+            this
+        );
+
         if (eligibleCards.Count == 0)
         {
             Debug.LogWarning(
@@ -148,13 +202,54 @@ public class UpgradeManager : MonoBehaviour
         currentChoices.Clear();
         int targetCount = Mathf.Min(cardsPerChoice, eligibleCards.Count);
 
-        for (int i = 0; i < targetCount; i++)
+        if (isGuaranteedEpicWave)
+        {
+            List<UpgradeCardDataSO> eligibleEpicCards = new List<UpgradeCardDataSO>();
+            for (int i = 0; i < eligibleCards.Count; i++)
+            {
+                if (eligibleCards[i].rarity == UpgradeRarity.Epic)
+                {
+                    eligibleEpicCards.Add(eligibleCards[i]);
+                }
+            }
+
+            if (eligibleEpicCards.Count > 0)
+            {
+                int epicSlotCount = Mathf.Min(targetCount, eligibleEpicCards.Count);
+                for (int i = 0; i < epicSlotCount; i++)
+                {
+                    int pickedEpicIndex = PickWeightedIndex(eligibleEpicCards);
+                    UpgradeCardDataSO pickedEpic = eligibleEpicCards[pickedEpicIndex];
+                    currentChoices.Add(pickedEpic);
+                    eligibleEpicCards.RemoveAt(pickedEpicIndex);
+                    eligibleCards.Remove(pickedEpic);
+                }
+
+                Debug.Log(
+                    $"[UpgradeManager] Jaminan Epic Wave {effectiveGuaranteedWave} aktif: " +
+                    $"{epicSlotCount}/{targetCount} slot diisi kartu Epic.",
+                    this
+                );
+            }
+            else
+            {
+                Debug.Log(
+                    $"[UpgradeManager] Jaminan Epic Wave {effectiveGuaranteedWave}: semua kartu Epic sudah dimiliki atau belum masuk AllUpgradeCards, " +
+                    "otomatis fallback ke pool normal.",
+                    this
+                );
+            }
+        }
+
+        // Isi sisa slot pilihan (atau seluruh slot di luar Wave 4 / saat fallback) menggunakan bobot rarity normal.
+        while (currentChoices.Count < targetCount && eligibleCards.Count > 0)
         {
             int pickedIndex = PickWeightedIndex(eligibleCards);
             currentChoices.Add(eligibleCards[pickedIndex]);
             eligibleCards.RemoveAt(pickedIndex);
         }
 
+        choicePresentationId++;
         isSelectionOpen = true;
         PauseTimeScaleIfNeeded();
 
@@ -260,7 +355,15 @@ public class UpgradeManager : MonoBehaviour
             UpgradeCardDataSO card = allUpgradeCards[i];
             if (card == null || pool.Contains(card)) continue;
 
-            if (card.IsEligibleFor(activeSkillId, GetStackCount(card)))
+            int currentStackCount = GetStackCount(card);
+
+            // Kartu Epic hanya boleh diambil maksimal 1 kali per jenis dalam satu stage.
+            if (card.rarity == UpgradeRarity.Epic && currentStackCount >= 1)
+            {
+                continue;
+            }
+
+            if (card.IsEligibleFor(activeSkillId, currentStackCount))
             {
                 pool.Add(card);
             }
@@ -303,16 +406,19 @@ public class UpgradeManager : MonoBehaviour
         switch (card.rarity)
         {
             case UpgradeRarity.Common:
-                rarityWeight = commonWeight;
+                rarityWeight = Mathf.Max(0.1f, commonWeight);
                 break;
             case UpgradeRarity.Rare:
-                rarityWeight = rareWeight;
+                rarityWeight = Mathf.Max(0.1f, rareWeight);
                 break;
             case UpgradeRarity.Epic:
-                rarityWeight = epicWeight;
+                rarityWeight = Mathf.Max(0.1f, epicWeight);
+                break;
+            case UpgradeRarity.Legendary:
+                rarityWeight = Mathf.Max(0.1f, legendaryWeight);
                 break;
             default:
-                rarityWeight = commonWeight;
+                rarityWeight = Mathf.Max(0.1f, commonWeight);
                 break;
         }
 

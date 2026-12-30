@@ -14,8 +14,8 @@ public class SkillManager : MonoBehaviour
     [SerializeField] private WaveManager waveManager;
     [SerializeField] private Transform effectContainer;
 
-    [Header("Skill Catalog (MVP)")]
-    [Tooltip("Daftar 3 Active Skill yang bisa dipilih di awal stage (Rain of Blades, Binding Chains, Broken Phantasm).")]
+    [Header("Skill Catalog (Archer)")]
+    [Tooltip("Daftar 2 Active Skill Archer yang bisa dipilih di awal stage (Rain of Arrows, Arrow Phantasm).")]
     [SerializeField] private List<SkillDataSO> availableActiveSkills = new List<SkillDataSO>();
 
     [Tooltip("Active Skill default untuk greybox (jika kosong, memakai elemen pertama dari Available Active Skills).")]
@@ -43,6 +43,7 @@ public class SkillManager : MonoBehaviour
     public event Action<SkillSlotType, float, float> OnSkillCooldownChanged; // (slot, remaining, total)
     public event Action<SkillSlotType, BaseSkill> OnSkillReady;
     public event Action<BaseSkill> OnActiveSkillUpgraded;
+    public event Action<BaseSkill> OnUltimateSkillUpgraded;
 
     public IReadOnlyList<SkillDataSO> AvailableActiveSkills => availableActiveSkills;
     public BaseSkill ActiveSkill => activeSkill;
@@ -308,10 +309,35 @@ public class SkillManager : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Menerapkan kartu upgrade Legendary untuk Ultimate Skill (Reality Marble).
+    /// </summary>
+    public bool ApplyUltimateSkillUpgrade(SkillUpgradeModifier modifier)
+    {
+        if (ultimateSkill == null)
+        {
+            Debug.LogWarning("[SkillManager] Tidak bisa menerapkan upgrade karena Ultimate Skill belum terpasang.", this);
+            return false;
+        }
+
+        ultimateSkill.ApplyUpgrade(modifier);
+        return true;
+    }
+
     public void ResetAllCooldowns()
     {
         activeSkill?.ResetCooldown();
         ultimateSkill?.ResetCooldown();
+    }
+
+    /// <summary>
+    /// Mengurangi sisa cooldown Active Skill (dipanggil oleh PlayerAutoAttack saat terjadi Critical Hit
+    /// jika kartu Epic Crit Cooldown Reduction dimiliki).
+    /// </summary>
+    public void ReduceActiveSkillCooldown(float seconds)
+    {
+        if (activeSkill == null || seconds <= 0f) return;
+        activeSkill.ReduceCooldown(seconds);
     }
 
     public void ResetAllSkills()
@@ -338,14 +364,11 @@ public class SkillManager : MonoBehaviour
 
         switch (skillData.skillId)
         {
-            case SkillId.RainOfBlades:
-                return new RainOfBladesSkill(skillData, context);
+            case SkillId.RainOfArrows:
+                return new RainOfArrowsSkill(skillData, context);
 
-            case SkillId.BindingChains:
-                return new BindingChainsSkill(skillData, context);
-
-            case SkillId.BrokenPhantasm:
-                return new BrokenPhantasmSkill(skillData, context);
+            case SkillId.ArrowPhantasm:
+                return new ArrowPhantasmSkill(skillData, context);
 
             case SkillId.RealityMarble:
                 return new RealityMarbleSkill(skillData, context);
@@ -403,6 +426,10 @@ public class SkillManager : MonoBehaviour
         if (skill == activeSkill)
         {
             OnActiveSkillUpgraded?.Invoke(skill);
+        }
+        else if (skill == ultimateSkill)
+        {
+            OnUltimateSkillUpgraded?.Invoke(skill);
         }
     }
 

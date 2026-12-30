@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: EagleEye
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeCardDataSO
   cardName: Eagle Eye
-  description: +10% Crit Chance & +25% Crit DMG.
+  description: +15% Crit Chance & +40% Crit DMG.
   category: 0
   rarity: 1
   icon: {fileID: 0}
@@ -22,8 +22,8 @@ MonoBehaviour:
   customWeightMultiplier: 1
   bonusAttackDamage: 0
   bonusAttackSpeedPercent: 0
-  bonusCritChance: 0.1
-  bonusCritMultiplier: 0.25
+  bonusCritChance: 0.15
+  bonusCritMultiplier: 0.4
   bonusArrowsPerShot: 0
   skillModifier:
     flatDamageBonus: 0

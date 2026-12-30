@@ -47,7 +47,7 @@ public class WaveSpawner : MonoBehaviour
         }
     }
 
-    public void StartSpawning(WaveDataSO waveData, int waveNumberOverride = -1)
+    public void StartSpawning(WaveDataSO waveData, int waveNumber = -1, float commonCountMultiplier = 1f)
     {
         StopSpawning();
 
@@ -58,8 +58,51 @@ public class WaveSpawner : MonoBehaviour
             return;
         }
 
-        int effectiveWaveNumber = waveNumberOverride > 0 ? waveNumberOverride : waveData.waveNumber;
-        spawnCoroutine = StartCoroutine(SpawnWaveRoutine(waveData, effectiveWaveNumber));
+        int effectiveWaveNumber = waveNumber > 0 ? waveNumber : waveData.waveNumber;
+        float safeMultiplier = Mathf.Max(0.01f, commonCountMultiplier);
+        spawnCoroutine = StartCoroutine(SpawnWaveRoutine(waveData, effectiveWaveNumber, safeMultiplier));
+    }
+
+    /// <summary>
+    /// Mengembalikan true jika musuh termasuk kategori biasa/common (bukan Elite maupun Boss).
+    /// </summary>
+    public static bool IsCommonEnemy(EnemyDataSO enemyData)
+    {
+        return enemyData != null &&
+               enemyData.enemyType != EnemyType.Elite &&
+               enemyData.enemyType != EnemyType.Boss;
+    }
+
+    /// <summary>
+    /// Menghitung jumlah spawn entry dengan multiplier dinamis (hanya berlaku untuk musuh common).
+    /// </summary>
+    public static int CalculateScaledEntryCount(WaveEntry entry, float commonCountMultiplier = 1f)
+    {
+        if (entry == null || entry.enemyData == null || entry.count <= 0) return 0;
+
+        if (!IsCommonEnemy(entry.enemyData))
+        {
+            return entry.count;
+        }
+
+        float safeMultiplier = Mathf.Max(0.01f, commonCountMultiplier);
+        return Mathf.Max(1, Mathf.RoundToInt(entry.count * safeMultiplier));
+    }
+
+    /// <summary>
+    /// Menghitung total musuh pada sebuah WaveDataSO setelah menerapkan multiplier musuh common.
+    /// </summary>
+    public static int CalculateTotalEnemyCount(WaveDataSO waveData, float commonCountMultiplier = 1f)
+    {
+        if (waveData == null || waveData.entries == null) return 0;
+
+        int total = 0;
+        for (int i = 0; i < waveData.entries.Count; i++)
+        {
+            total += CalculateScaledEntryCount(waveData.entries[i], commonCountMultiplier);
+        }
+
+        return total;
     }
 
     public void StopSpawning()
@@ -73,11 +116,11 @@ public class WaveSpawner : MonoBehaviour
         isSpawning = false;
     }
 
-    private IEnumerator SpawnWaveRoutine(WaveDataSO waveData, int waveNumber)
+    private IEnumerator SpawnWaveRoutine(WaveDataSO waveData, int waveNumber, float commonCountMultiplier)
     {
         isSpawning = true;
 
-        List<SpawnBatch> spawnQueue = BuildSpawnQueue(waveData);
+        List<SpawnBatch> spawnQueue = BuildSpawnQueue(waveData, commonCountMultiplier);
         if (spawnQueue.Count == 0)
         {
             isSpawning = false;
@@ -104,7 +147,7 @@ public class WaveSpawner : MonoBehaviour
         OnSpawningFinished?.Invoke();
     }
 
-    private List<SpawnBatch> BuildSpawnQueue(WaveDataSO waveData)
+    private List<SpawnBatch> BuildSpawnQueue(WaveDataSO waveData, float commonCountMultiplier)
     {
         List<SpawnBatch> priorityBatches = new List<SpawnBatch>();
         List<SpawnBatch> regularBatches = new List<SpawnBatch>();
@@ -116,7 +159,7 @@ public class WaveSpawner : MonoBehaviour
             WaveEntry entry = waveData.entries[i];
             if (entry == null || entry.enemyData == null || entry.count <= 0) continue;
 
-            int remaining = entry.count;
+            int remaining = CalculateScaledEntryCount(entry, commonCountMultiplier);
             int batchSize = Mathf.Max(1, entry.batchSize);
             List<SpawnBatch> targetList = entry.spawnFirst ? priorityBatches : regularBatches;
 

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: TempestOfSteel
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeCardDataSO
   cardName: Tempest of Steel
-  description: 'Rain of Blades: +4 DMG per tick dan +15% Radius area hujan pedang.'
+  description: 'Rain of Blades: +6 DMG per tick dan +20% Radius area hujan pedang.'
   category: 1
   rarity: 1
   icon: {fileID: 0}
@@ -26,9 +26,9 @@ MonoBehaviour:
   bonusCritMultiplier: 0
   bonusArrowsPerShot: 0
   skillModifier:
-    flatDamageBonus: 4
+    flatDamageBonus: 6
     flatSplashDamageBonus: 0
-    radiusPercentBonus: 0.15
+    radiusPercentBonus: 0.2
     flatRadiusBonus: 0
     flatDurationBonus: 0
     flatCooldownReduction: 0

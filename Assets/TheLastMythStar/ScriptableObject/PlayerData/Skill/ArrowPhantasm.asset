@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6388369b48812e3409c6ae83dfb017e6, type: 3}
+  m_Name: ArrowPhantasm
+  m_EditorClassIdentifier: Assembly-CSharp::SkillDataSO
+  skillId: 3
+  skillName: Arrow Phantasm
+  description: Tembakan panah peledak berikutnya memberi 140 DMG utama (abaikan 50% Armor) dan 50 DMG splash sekitar.
+  slotType: 0
+  archetype: 1
+  icon: {fileID: -8068953793533612808, guid: 0abe42efa13f1df419e78c8bebb734c7, type: 3}
+  baseCooldown: 10
+  baseDuration: 0
+  baseDamage: 140
+  tickInterval: 0
+  baseRadius: 1.5
+  baseSplashDamage: 50
+  baseArmorPenetration: 0.5
+  baseSlowPercent: 0
+  slowLingerDuration: 0
+  appliesRoot: 0
+  bonusAttackSpeedPercent: 0
+  bonusArrowsPerShot: 0
+  activeSkillCooldownRateMultiplier: 1
+  effectPrefab: {fileID: 100000, guid: c1a2b3d4e5f60718293a4b5c6d7e8f11, type: 3}
+  projectilePrefabOverride: {fileID: 0}
+  debugGizmoColor: {r: 1, g: 0.35, b: 0.25, a: 0.85}

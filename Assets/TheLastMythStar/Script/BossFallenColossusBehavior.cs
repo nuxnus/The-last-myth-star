@@ -37,7 +37,9 @@ public class BossFallenColossusBehavior : MonoBehaviour
     private void Awake()
     {
         ownerEnemy = GetComponent<Enemy>();
-        spriteRenderer = GetComponent<SpriteRenderer>();
+        spriteRenderer = ownerEnemy != null && ownerEnemy.VisualSpriteRenderer != null
+            ? ownerEnemy.VisualSpriteRenderer
+            : GetComponentInChildren<SpriteRenderer>();
         waveManager = FindFirstObjectByType<WaveManager>();
         summonTimer = phase1SummonInterval;
     }
@@ -122,6 +124,13 @@ public class BossFallenColossusBehavior : MonoBehaviour
     {
         isPhaseTwo = true;
         ownerEnemy.OverrideCombatStats(enrageMoveSpeed, enrageBaseAttackDamage, enrageAttackRange);
+
+        if (spriteRenderer == null || !spriteRenderer.enabled)
+        {
+            spriteRenderer = ownerEnemy != null && ownerEnemy.VisualSpriteRenderer != null
+                ? ownerEnemy.VisualSpriteRenderer
+                : GetComponentInChildren<SpriteRenderer>();
+        }
 
         if (spriteRenderer != null)
         {

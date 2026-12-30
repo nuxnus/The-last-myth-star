@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: VolatileCore
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeCardDataSO
   cardName: Volatile Core
-  description: 'Broken Phantasm: +35 Splash DMG dan mengurangi Cooldown -1.5 detik.'
+  description: 'Broken Phantasm: +50 Splash DMG dan mengurangi Cooldown -2.0 detik.'
   category: 1
   rarity: 1
   icon: {fileID: 0}
@@ -27,11 +27,11 @@ MonoBehaviour:
   bonusArrowsPerShot: 0
   skillModifier:
     flatDamageBonus: 0
-    flatSplashDamageBonus: 35
+    flatSplashDamageBonus: 50
     radiusPercentBonus: 0
     flatRadiusBonus: 0
     flatDurationBonus: 0
-    flatCooldownReduction: 1.5
+    flatCooldownReduction: 2
     slowPercentBonus: 0
     armorPenetrationBonus: 0
   wallMaxHPPercentBonus: 0

@@ -16,8 +16,8 @@ MonoBehaviour:
   enemyType: 1
   baseMaxHP: 25
   armor: 0
-  moveSpeed: 2.1
+  moveSpeed: 1.25
   baseAttackDamage: 8
   attackInterval: 1
-  attackRange: 0.6
+  attackRange: 1.45
   isRanged: 0

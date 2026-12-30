@@ -6,10 +6,15 @@ using UnityEngine;
 /// - Attack Speed +100%
 /// - +2 panah tambahan per auto-attack (total 3 panah/tembak)
 /// - Cooldown Active Skill berjalan 1.5x lebih cepat.
+/// Legendary Upgrade (Infinite Creation): menambah buff sementara +ATK, +ASPD, 100% Crit Chance, +50% Crit DMG, +50% Armor Penetration.
 /// </summary>
 public class RealityMarbleSkill : BaseSkill
 {
+    private float appliedAttackDamageBonus;
     private float appliedAttackSpeedBonus;
+    private float appliedCritChanceBonus;
+    private float appliedCritMultiplierBonus;
+    private float appliedArmorPenBonus;
     private int appliedArrowBonus;
     private GameObject activeEffectInstance;
 
@@ -34,12 +39,36 @@ public class RealityMarbleSkill : BaseSkill
             return false;
         }
 
-        appliedAttackSpeedBonus = data.bonusAttackSpeedPercent;
+        appliedAttackDamageBonus = UltimateBonusAttackDamage;
+        appliedAttackSpeedBonus = data.bonusAttackSpeedPercent + UltimateBonusAttackSpeedPercent;
+        appliedCritChanceBonus = UltimateBonusCritChance;
+        appliedCritMultiplierBonus = UltimateBonusCritMultiplier;
+        appliedArmorPenBonus = UltimateBonusArmorPenetration;
         appliedArrowBonus = data.bonusArrowsPerShot;
 
-        if (appliedAttackSpeedBonus != 0f)
+        if (!Mathf.Approximately(appliedAttackDamageBonus, 0f))
+        {
+            context.playerStats.AddTemporaryAttackDamage(appliedAttackDamageBonus);
+        }
+
+        if (!Mathf.Approximately(appliedAttackSpeedBonus, 0f))
         {
             context.playerStats.AddTemporaryAttackSpeedPercent(appliedAttackSpeedBonus);
+        }
+
+        if (!Mathf.Approximately(appliedCritChanceBonus, 0f))
+        {
+            context.playerStats.AddTemporaryCritChance(appliedCritChanceBonus);
+        }
+
+        if (!Mathf.Approximately(appliedCritMultiplierBonus, 0f))
+        {
+            context.playerStats.AddTemporaryCritMultiplier(appliedCritMultiplierBonus);
+        }
+
+        if (!Mathf.Approximately(appliedArmorPenBonus, 0f))
+        {
+            context.playerStats.AddTemporaryArmorPenetration(appliedArmorPenBonus);
         }
 
         if (appliedArrowBonus != 0)
@@ -53,10 +82,14 @@ public class RealityMarbleSkill : BaseSkill
         Vector3 fxPosition = context.skillManager != null ? context.skillManager.transform.position : Vector3.zero;
         activeEffectInstance = SpawnEffectPrefab(fxPosition);
 
+        int effectiveArrowBonus = context.playerStats.EffectiveTempBonusArrows;
+        string synergyTag = context.playerStats.HasAdditionalArrow ? " (Sinergi Twin Arrows 2x)" : string.Empty;
         Debug.Log(
             $"[Ultimate] {data.skillName} AKTIF ({duration:F1}s)! " +
-            $"ASPD +{appliedAttackSpeedBonus * 100f:F0}% | +{appliedArrowBonus} Panah | " +
-            $"Active CD Speed {ActiveSkillCooldownRateMultiplier:F1}x",
+            $"ATK +{appliedAttackDamageBonus:F0} | ASPD +{appliedAttackSpeedBonus * 100f:F0}% | " +
+            $"+{effectiveArrowBonus} Panah{synergyTag} (Total {context.playerStats.ArrowsPerShot}) | " +
+            $"Crit +{appliedCritChanceBonus * 100f:F0}% (CDMG +{appliedCritMultiplierBonus * 100f:F0}%) | " +
+            $"ArmPen +{appliedArmorPenBonus * 100f:F0}%",
             context.skillManager
         );
 
@@ -86,9 +119,29 @@ public class RealityMarbleSkill : BaseSkill
     {
         if (context.playerStats != null)
         {
-            if (appliedAttackSpeedBonus != 0f)
+            if (!Mathf.Approximately(appliedAttackDamageBonus, 0f))
+            {
+                context.playerStats.AddTemporaryAttackDamage(-appliedAttackDamageBonus);
+            }
+
+            if (!Mathf.Approximately(appliedAttackSpeedBonus, 0f))
             {
                 context.playerStats.AddTemporaryAttackSpeedPercent(-appliedAttackSpeedBonus);
+            }
+
+            if (!Mathf.Approximately(appliedCritChanceBonus, 0f))
+            {
+                context.playerStats.AddTemporaryCritChance(-appliedCritChanceBonus);
+            }
+
+            if (!Mathf.Approximately(appliedCritMultiplierBonus, 0f))
+            {
+                context.playerStats.AddTemporaryCritMultiplier(-appliedCritMultiplierBonus);
+            }
+
+            if (!Mathf.Approximately(appliedArmorPenBonus, 0f))
+            {
+                context.playerStats.AddTemporaryArmorPenetration(-appliedArmorPenBonus);
             }
 
             if (appliedArrowBonus != 0)
@@ -97,12 +150,24 @@ public class RealityMarbleSkill : BaseSkill
             }
         }
 
+        appliedAttackDamageBonus = 0f;
         appliedAttackSpeedBonus = 0f;
+        appliedCritChanceBonus = 0f;
+        appliedCritMultiplierBonus = 0f;
+        appliedArmorPenBonus = 0f;
         appliedArrowBonus = 0;
 
         if (activeEffectInstance != null)
         {
-            UnityEngine.Object.Destroy(activeEffectInstance);
+            if (activeEffectInstance.TryGetComponent<RealityMarbleAuraVFX>(out RealityMarbleAuraVFX auraVfx))
+            {
+                auraVfx.FadeOutAndDestroy();
+            }
+            else
+            {
+                UnityEngine.Object.Destroy(activeEffectInstance);
+            }
+
             activeEffectInstance = null;
         }
     }

@@ -4,23 +4,25 @@ public enum UpgradeCategory
 {
     PlayerStat,
     ActiveSkill,
-    WallDefense
+    WallDefense,
+    UltimateSkill
 }
 
 public enum UpgradeRarity
 {
     Common,
     Rare,
-    Epic
+    Epic,
+    Legendary
 }
 
 [CreateAssetMenu(fileName = "UpgradeCard", menuName = "The Last Myth Star/Upgrade Card Data")]
 public class UpgradeCardDataSO : ScriptableObject
 {
     [Header("Identity")]
-    public string cardName = "Sharpened Arrowheads";
+    public string cardName = "ATK +10";
     [TextArea(2, 4)]
-    public string description = "+5 Base ATK pada auto-attack.";
+    public string description = "+10 ATK";
     public UpgradeCategory category = UpgradeCategory.PlayerStat;
     public UpgradeRarity rarity = UpgradeRarity.Common;
     public Sprite icon;
@@ -30,52 +32,93 @@ public class UpgradeCardDataSO : ScriptableObject
     public SkillId requiredActiveSkill = SkillId.None;
 
     [Min(0)]
-    [Tooltip("Batas maksimal kartu ini dapat diambil dalam 1 stage (0 = tidak terbatas).")]
+    [Tooltip("Batas maksimal kartu ini dapat diambil dalam 1 stage (0 = tidak terbatas; kartu Epic selalu dibatasi maksimal 1).")]
     public int maxStacks = 0;
 
     [Min(0.1f)]
     [Tooltip("Pengali bobot acak tambahan di atas bobot rarity (default 1.0).")]
     public float customWeightMultiplier = 1f;
 
-    [Header("Player Stat Effects (Category: PlayerStat)")]
-    [Tooltip("Tambahan flat Base ATK (Sharpened Arrowheads: +5).")]
-    public float bonusAttackDamage = 5f;
+    [Header("Player Stat Effects (Common & Rare)")]
+    [Tooltip("Tambahan flat Base ATK.")]
+    public float bonusAttackDamage = 10f;
 
-    [Tooltip("Tambahan persentase Attack Speed, 0.15 = +15% (Swift Draw: +0.15).")]
+    [Tooltip("Tambahan persentase Attack Speed, 0.10 = +10%.")]
     public float bonusAttackSpeedPercent = 0f;
 
-    [Tooltip("Tambahan Crit Chance, 0.10 = +10% (Eagle Eye: +0.10).")]
+    [Tooltip("Tambahan Crit Chance, 0.10 = +10%.")]
     public float bonusCritChance = 0f;
 
-    [Tooltip("Tambahan Crit DMG Multiplier, 0.25 = +25% (Eagle Eye: +0.25).")]
+    [Tooltip("Tambahan Crit DMG Multiplier, 0.30 = +30%.")]
     public float bonusCritMultiplier = 0f;
+
+    [Tooltip("Tambahan Armor Penetration permanen, 0.10 = +10%.")]
+    public float bonusArmorPenetration = 0f;
 
     [Tooltip("Tambahan panah permanen per tembakan (opsional).")]
     public int bonusArrowsPerShot = 0;
 
-    [Header("Active Skill Effects (Category: ActiveSkill)")]
+    [Header("Epic Archer Mechanics (Category: PlayerStat)")]
+    [Min(0)]
+    [Tooltip("Additional Arrow: jumlah musuh tambahan di sekitar yang ikut ditembak (misal 2).")]
+    public int additionalArrowTargets = 0;
+
+    [Range(0f, 1f)]
+    [Tooltip("Additional Arrow: rasio damage panah tambahan dari ATK pemain (0.50 = 50% ATK).")]
+    public float additionalArrowDamageRatio = 0f;
+
+    [Min(0f)]
+    [Tooltip("Crit Cooldown Reduction: pengurangan sisa CD Active Skill (detik) tiap Critical Hit (misal 1.0 dtk).")]
+    public float critCooldownReductionSeconds = 0f;
+
+    [Min(0f)]
+    [Tooltip("Phantom Stack: bonus Attack Speed per stack Phantom (0.10 = +10% ASPD/stack).")]
+    public float phantomStackAspdPerStack = 0f;
+
+    [Min(0)]
+    [Tooltip("Phantom Stack: batas maksimal stack Phantom (misal 8 stack).")]
+    public int phantomMaxStacks = 0;
+
+    [Header("Skill Effects (Optional - ActiveSkill / UltimateSkill)")]
     public SkillUpgradeModifier skillModifier;
 
-    [Header("Wall Defense Effects (Category: WallDefense)")]
-    [Tooltip("Tambahan Max HP tembok dalam persentase, 0.15 = +15% (Fortified Masonry: +0.15).")]
+    [Header("Wall Defense Effects (Optional)")]
     public float wallMaxHPPercentBonus = 0f;
-
-    [Tooltip("Heal HP tembok dalam persentase Max HP, 0.25 = 25% (Fortified Masonry: 0.25, Field Repair: 0.40).")]
     public float wallHealPercent = 0f;
+
+    /// <summary>
+    /// Batas maksimal efektif kartu ini dalam 1 stage.
+    /// Seluruh kartu dengan rarity Epic selalu dibatasi maksimal 1 kali per jenis.
+    /// </summary>
+    public int EffectiveMaxStacks => rarity == UpgradeRarity.Epic ? 1 : maxStacks;
+
+    private void OnValidate()
+    {
+        if (rarity == UpgradeRarity.Epic && maxStacks != 1)
+        {
+            maxStacks = 1;
+        }
+    }
 
     /// <summary>
     /// Memeriksa apakah kartu ini valid untuk muncul di pool pemilihan berdasarkan Active Skill pemain dan batas stack.
     /// </summary>
     public bool IsEligibleFor(SkillId selectedActiveSkillId, int currentStackCount)
     {
-        if (maxStacks > 0 && currentStackCount >= maxStacks)
+        int effectiveMaxStacks = EffectiveMaxStacks;
+        if (effectiveMaxStacks > 0 && currentStackCount >= effectiveMaxStacks)
         {
             return false;
         }
 
         if (category == UpgradeCategory.ActiveSkill)
         {
-            return requiredActiveSkill != SkillId.None && requiredActiveSkill == selectedActiveSkillId;
+            if (requiredActiveSkill == SkillId.None)
+            {
+                return selectedActiveSkillId != SkillId.None;
+            }
+
+            return requiredActiveSkill == selectedActiveSkillId;
         }
 
         return true;
@@ -93,6 +136,9 @@ public class UpgradeCardDataSO : ScriptableObject
 
             case UpgradeCategory.ActiveSkill:
                 return ApplyActiveSkillUpgrade(skillManager);
+
+            case UpgradeCategory.UltimateSkill:
+                return ApplyUltimateSkillUpgrade(skillManager);
 
             case UpgradeCategory.WallDefense:
                 return ApplyWallDefenseUpgrade(wallHealth);
@@ -131,9 +177,29 @@ public class UpgradeCardDataSO : ScriptableObject
             playerStats.AddCritMultiplier(bonusCritMultiplier);
         }
 
+        if (!Mathf.Approximately(bonusArmorPenetration, 0f))
+        {
+            playerStats.AddArmorPenetration(bonusArmorPenetration);
+        }
+
         if (bonusArrowsPerShot != 0)
         {
             playerStats.AddBonusArrowsPerShot(bonusArrowsPerShot);
+        }
+
+        if (additionalArrowTargets > 0 && additionalArrowDamageRatio > 0f)
+        {
+            playerStats.AddAdditionalArrowUpgrade(additionalArrowTargets, additionalArrowDamageRatio);
+        }
+
+        if (critCooldownReductionSeconds > 0f)
+        {
+            playerStats.AddCritCooldownReduction(critCooldownReductionSeconds);
+        }
+
+        if (phantomStackAspdPerStack > 0f && phantomMaxStacks > 0)
+        {
+            playerStats.AddPhantomStackUpgrade(phantomStackAspdPerStack, phantomMaxStacks);
         }
 
         return true;
@@ -159,6 +225,17 @@ public class UpgradeCardDataSO : ScriptableObject
         return skillManager.ApplyActiveSkillUpgrade(skillModifier);
     }
 
+    private bool ApplyUltimateSkillUpgrade(SkillManager skillManager)
+    {
+        if (skillManager == null || skillManager.UltimateSkill == null)
+        {
+            Debug.LogError($"[UpgradeCardDataSO] SkillManager atau UltimateSkill null saat menerapkan kartu {cardName}!", this);
+            return false;
+        }
+
+        return skillManager.ApplyUltimateSkillUpgrade(skillModifier);
+    }
+
     private bool ApplyWallDefenseUpgrade(WallHealth wallHealth)
     {
         if (wallHealth == null)
@@ -182,7 +259,7 @@ public class UpgradeCardDataSO : ScriptableObject
         return true;
     }
 
-    #region GDD Presets (1-Click Inspector Setup - 11 MVP Cards)
+    #region Archer Upgrade Presets (9 Cards: 3 Common, 3 Rare, 3 Epic)
 
     private void ResetAllEffectFields()
     {
@@ -194,7 +271,14 @@ public class UpgradeCardDataSO : ScriptableObject
         bonusAttackSpeedPercent = 0f;
         bonusCritChance = 0f;
         bonusCritMultiplier = 0f;
+        bonusArmorPenetration = 0f;
         bonusArrowsPerShot = 0;
+
+        additionalArrowTargets = 0;
+        additionalArrowDamageRatio = 0f;
+        critCooldownReductionSeconds = 0f;
+        phantomStackAspdPerStack = 0f;
+        phantomMaxStacks = 0;
 
         skillModifier = default;
 
@@ -202,168 +286,124 @@ public class UpgradeCardDataSO : ScriptableObject
         wallHealPercent = 0f;
     }
 
-    [ContextMenu("Apply Preset/Player Stat/Sharpened Arrowheads (Common)")]
-    private void ApplyPresetSharpenedArrowheads()
+    // === COMMON (3 Kartu) ===
+
+    [ContextMenu("Apply Preset/Common/1. ATK +10 (Steel Arrowhead)")]
+    private void ApplyPresetCommonAtk()
     {
         ResetAllEffectFields();
-        cardName = "Sharpened Arrowheads";
-        description = "+5 Base ATK pada auto-attack.";
+        cardName = "ATK +10";
+        description = "+10 ATK";
         category = UpgradeCategory.PlayerStat;
         rarity = UpgradeRarity.Common;
-        bonusAttackDamage = 5f;
+        bonusAttackDamage = 10f;
         MarkDirty();
     }
 
-    [ContextMenu("Apply Preset/Player Stat/Swift Draw (Common)")]
-    private void ApplyPresetSwiftDraw()
+    [ContextMenu("Apply Preset/Common/2. ATK Speed +10% (Swift Quiver)")]
+    private void ApplyPresetCommonAspd()
     {
         ResetAllEffectFields();
-        cardName = "Swift Draw";
-        description = "+15% Attack Speed.";
+        cardName = "ATK Speed +10%";
+        description = "+10% ATK Speed";
         category = UpgradeCategory.PlayerStat;
         rarity = UpgradeRarity.Common;
-        bonusAttackSpeedPercent = 0.15f;
+        bonusAttackSpeedPercent = 0.10f;
         MarkDirty();
     }
 
-    [ContextMenu("Apply Preset/Player Stat/Eagle Eye (Rare)")]
-    private void ApplyPresetEagleEye()
+    [ContextMenu("Apply Preset/Common/3. Crit Chance +10% (Eagle Feather)")]
+    private void ApplyPresetCommonCritChance()
     {
         ResetAllEffectFields();
-        cardName = "Eagle Eye";
-        description = "+10% Crit Chance & +25% Crit DMG.";
+        cardName = "Crit Chance +10%";
+        description = "+10% Crit Chance";
         category = UpgradeCategory.PlayerStat;
-        rarity = UpgradeRarity.Rare;
+        rarity = UpgradeRarity.Common;
         bonusCritChance = 0.10f;
-        bonusCritMultiplier = 0.25f;
         MarkDirty();
     }
 
-    [ContextMenu("Apply Preset/Active Skill/Tempest of Steel (Rain of Blades - Rare)")]
-    private void ApplyPresetTempestOfSteel()
+    // === RARE (3 Kartu) ===
+
+    [ContextMenu("Apply Preset/Rare/4. ATK +10 & Armor Pen +10% (Piercing Bodkin)")]
+    private void ApplyPresetRarePiercingBodkin()
     {
         ResetAllEffectFields();
-        cardName = "Tempest of Steel";
-        description = "Rain of Blades: +4 DMG per tick dan +15% Radius area hujan pedang.";
-        category = UpgradeCategory.ActiveSkill;
+        cardName = "ATK +10 & Armor Pen +10%";
+        description = "+10 ATK\n+10% Armor Penetration";
+        category = UpgradeCategory.PlayerStat;
         rarity = UpgradeRarity.Rare;
-        requiredActiveSkill = SkillId.RainOfBlades;
-        skillModifier = new SkillUpgradeModifier
-        {
-            flatDamageBonus = 4f,
-            radiusPercentBonus = 0.15f
-        };
+        bonusAttackDamage = 10f;
+        bonusArmorPenetration = 0.10f;
         MarkDirty();
     }
 
-    [ContextMenu("Apply Preset/Active Skill/Frostbound Blades (Rain of Blades - Common)")]
-    private void ApplyPresetFrostboundBlades()
+    [ContextMenu("Apply Preset/Rare/5. ATK Speed +30% (Windstring)")]
+    private void ApplyPresetRareWindstring()
     {
         ResetAllEffectFields();
-        cardName = "Frostbound Blades";
-        description = "Rain of Blades: Memperkuat efek Slow (+15%, dari 20% menjadi 35%) dan +0.5 detik durasi.";
-        category = UpgradeCategory.ActiveSkill;
-        rarity = UpgradeRarity.Common;
-        requiredActiveSkill = SkillId.RainOfBlades;
-        skillModifier = new SkillUpgradeModifier
-        {
-            slowPercentBonus = 0.15f,
-            flatDurationBonus = 0.5f
-        };
-        MarkDirty();
-    }
-
-    [ContextMenu("Apply Preset/Active Skill/Ironclad Shackles (Binding Chains - Rare)")]
-    private void ApplyPresetIroncladShackles()
-    {
-        ResetAllEffectFields();
-        cardName = "Ironclad Shackles";
-        description = "Binding Chains: Durasi Root/Ikat bertambah +1.0 detik dan +20 DMG awal.";
-        category = UpgradeCategory.ActiveSkill;
+        cardName = "ATK Speed +30%";
+        description = "+30% ATK Speed";
+        category = UpgradeCategory.PlayerStat;
         rarity = UpgradeRarity.Rare;
-        requiredActiveSkill = SkillId.BindingChains;
-        skillModifier = new SkillUpgradeModifier
-        {
-            flatDurationBonus = 1.0f,
-            flatDamageBonus = 20f
-        };
+        bonusAttackSpeedPercent = 0.30f;
         MarkDirty();
     }
 
-    [ContextMenu("Apply Preset/Active Skill/Rapid Snare (Binding Chains - Common)")]
-    private void ApplyPresetRapidSnare()
+    [ContextMenu("Apply Preset/Rare/6. Crit Chance +15% & Crit DMG +30% (Sniper Lens)")]
+    private void ApplyPresetRareSniperLens()
     {
         ResetAllEffectFields();
-        cardName = "Rapid Snare";
-        description = "Binding Chains: Mengurangi Cooldown -2 detik (14s -> 12s) dan memperluas area ikat (+15% Radius).";
-        category = UpgradeCategory.ActiveSkill;
-        rarity = UpgradeRarity.Common;
-        requiredActiveSkill = SkillId.BindingChains;
-        skillModifier = new SkillUpgradeModifier
-        {
-            flatCooldownReduction = 2.0f,
-            radiusPercentBonus = 0.15f
-        };
+        cardName = "Crit Chance +15% & Crit DMG +30%";
+        description = "+15% Crit Chance\n+30% Crit DMG";
+        category = UpgradeCategory.PlayerStat;
+        rarity = UpgradeRarity.Rare;
+        bonusCritChance = 0.15f;
+        bonusCritMultiplier = 0.30f;
         MarkDirty();
     }
 
-    [ContextMenu("Apply Preset/Active Skill/Armor Shatter (Broken Phantasm - Epic)")]
-    private void ApplyPresetArmorShatter()
+    // === EPIC (3 Kartu — Mekanik Khusus Archer) ===
+
+    [ContextMenu("Apply Preset/Epic/7. Additional Arrow (Twin Arrows)")]
+    private void ApplyPresetEpicAdditionalArrow()
     {
         ResetAllEffectFields();
-        cardName = "Armor Shatter";
-        description = "Broken Phantasm: +60 DMG utama dan menaikkan Armor Penetration (+25%, dari 50% menjadi 75%).";
-        category = UpgradeCategory.ActiveSkill;
+        cardName = "Additional Arrow";
+        description = "+2 Panah ke musuh lain\n50% ATK per panah tambahan";
+        category = UpgradeCategory.PlayerStat;
         rarity = UpgradeRarity.Epic;
-        requiredActiveSkill = SkillId.BrokenPhantasm;
-        skillModifier = new SkillUpgradeModifier
-        {
-            flatDamageBonus = 60f,
-            armorPenetrationBonus = 0.25f
-        };
+        maxStacks = 1;
+        additionalArrowTargets = 2;
+        additionalArrowDamageRatio = 0.50f;
         MarkDirty();
     }
 
-    [ContextMenu("Apply Preset/Active Skill/Volatile Core (Broken Phantasm - Rare)")]
-    private void ApplyPresetVolatileCore()
+    [ContextMenu("Apply Preset/Epic/8. Crit Cooldown Reduction (Arcane Hourglass)")]
+    private void ApplyPresetEpicCritCooldownReduction()
     {
         ResetAllEffectFields();
-        cardName = "Volatile Core";
-        description = "Broken Phantasm: +35 Splash DMG dan mengurangi Cooldown -1.5 detik.";
-        category = UpgradeCategory.ActiveSkill;
-        rarity = UpgradeRarity.Rare;
-        requiredActiveSkill = SkillId.BrokenPhantasm;
-        skillModifier = new SkillUpgradeModifier
-        {
-            flatSplashDamageBonus = 35f,
-            flatCooldownReduction = 1.5f
-        };
+        cardName = "Crit Cooldown Reduction";
+        description = "-1.0 dtk CD Active Skill\nsetiap Critical Hit";
+        category = UpgradeCategory.PlayerStat;
+        rarity = UpgradeRarity.Epic;
+        maxStacks = 1;
+        critCooldownReductionSeconds = 1.0f;
         MarkDirty();
     }
 
-    [ContextMenu("Apply Preset/Wall Defense/Fortified Masonry (Common)")]
-    private void ApplyPresetFortifiedMasonry()
+    [ContextMenu("Apply Preset/Epic/9. Phantom Stack (Phantom Cloak)")]
+    private void ApplyPresetEpicPhantomStack()
     {
         ResetAllEffectFields();
-        cardName = "Fortified Masonry";
-        description = "+15% Max HP Tembok dan langsung Heal 25% HP.";
-        category = UpgradeCategory.WallDefense;
-        rarity = UpgradeRarity.Common;
-        wallMaxHPPercentBonus = 0.15f;
-        wallHealPercent = 0.25f;
-        MarkDirty();
-    }
-
-    [ContextMenu("Apply Preset/Wall Defense/Field Repair (Common)")]
-    private void ApplyPresetFieldRepair()
-    {
-        ResetAllEffectFields();
-        cardName = "Field Repair";
-        description = "Heal 40% HP Tembok (tanpa menaikkan Max HP).";
-        category = UpgradeCategory.WallDefense;
-        rarity = UpgradeRarity.Common;
-        wallMaxHPPercentBonus = 0f;
-        wallHealPercent = 0.40f;
+        cardName = "Phantom Stack";
+        description = "+1 Stack Phantom tiap serangan\n+10% ATK Speed / stack (Maks 8)";
+        category = UpgradeCategory.PlayerStat;
+        rarity = UpgradeRarity.Epic;
+        maxStacks = 1;
+        phantomStackAspdPerStack = 0.10f;
+        phantomMaxStacks = 8;
         MarkDirty();
     }
 

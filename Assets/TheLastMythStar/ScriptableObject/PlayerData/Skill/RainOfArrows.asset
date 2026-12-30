@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6388369b48812e3409c6ae83dfb017e6, type: 3}
+  m_Name: RainOfArrows
+  m_EditorClassIdentifier: Assembly-CSharp::SkillDataSO
+  skillId: 1
+  skillName: Rain of Arrows
+  description: Menghujani area dengan panah selama 3 detik (12 DMG tiap 0.3 dtk) dan memperlambat musuh 20%.
+  slotType: 0
+  archetype: 0
+  icon: {fileID: -1760594605114349085, guid: 0abe42efa13f1df419e78c8bebb734c7, type: 3}
+  baseCooldown: 12
+  baseDuration: 3
+  baseDamage: 12
+  tickInterval: 0.3
+  baseRadius: 2.2
+  baseSplashDamage: 0
+  baseArmorPenetration: 0
+  baseSlowPercent: 0.2
+  slowLingerDuration: 0.4
+  appliesRoot: 0
+  bonusAttackSpeedPercent: 0
+  bonusArrowsPerShot: 0
+  activeSkillCooldownRateMultiplier: 1
+  effectPrefab: {fileID: 100000, guid: c1a2b3d4e5f60718293a4b5c6d7e8f13, type: 3}
+  projectilePrefabOverride: {fileID: 0}
+  debugGizmoColor: {r: 0.2, g: 0.85, b: 1, a: 0.85}

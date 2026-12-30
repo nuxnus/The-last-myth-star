@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d5ea6106ca18c04eaa0dec61522beb1, type: 3}
+  m_Name: SwiftQuiver
+  m_EditorClassIdentifier: Assembly-CSharp::UpgradeCardDataSO
+  cardName: ATK Speed +10%
+  description: +10% ATK Speed
+  category: 0
+  rarity: 0
+  icon: {fileID: 0}
+  requiredActiveSkill: 0
+  maxStacks: 0
+  customWeightMultiplier: 1
+  bonusAttackDamage: 0
+  bonusAttackSpeedPercent: 0.1
+  bonusCritChance: 0
+  bonusCritMultiplier: 0
+  bonusArmorPenetration: 0
+  bonusArrowsPerShot: 0
+  additionalArrowTargets: 0
+  additionalArrowDamageRatio: 0
+  critCooldownReductionSeconds: 0
+  phantomStackAspdPerStack: 0
+  phantomMaxStacks: 0
+  skillModifier:
+    flatDamageBonus: 0
+    flatSplashDamageBonus: 0
+    radiusPercentBonus: 0
+    flatRadiusBonus: 0
+    flatDurationBonus: 0
+    flatCooldownReduction: 0
+    slowPercentBonus: 0
+    armorPenetrationBonus: 0
+    bonusCritDamageMultiplier: 0
+    focusSingleTarget: 0
+    focusedTargetDamageMultiplierBonus: 0
+    dotDamagePerTick: 0
+    dotTickInterval: 0
+    ultimateBonusAttackDamage: 0
+    ultimateBonusAttackSpeedPercent: 0
+    ultimateBonusCritChance: 0
+    ultimateBonusCritMultiplier: 0
+    ultimateBonusArmorPenetration: 0
+  wallMaxHPPercentBonus: 0
+  wallHealPercent: 0

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SwiftDraw
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeCardDataSO
   cardName: Swift Draw
-  description: +15% Attack Speed.
+  description: +20% Attack Speed.
   category: 0
   rarity: 0
   icon: {fileID: 0}
@@ -21,7 +21,7 @@ MonoBehaviour:
   maxStacks: 0
   customWeightMultiplier: 1
   bonusAttackDamage: 0
-  bonusAttackSpeedPercent: 0.15
+  bonusAttackSpeedPercent: 0.2
   bonusCritChance: 0
   bonusCritMultiplier: 0
   bonusArrowsPerShot: 0
